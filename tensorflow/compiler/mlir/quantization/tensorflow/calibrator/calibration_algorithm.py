@@ -31,7 +31,8 @@ _REGISTRY = {}
 
 def _implements(calib_method: _CalibrationMethod):
   def decorator(cls):
-    assert calib_method not in _REGISTRY
+    if calib_method in _REGISTRY:
+      raise AssertionError
     _REGISTRY[calib_method] = cls
     return cls
 
