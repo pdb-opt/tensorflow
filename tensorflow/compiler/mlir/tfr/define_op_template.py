@@ -43,10 +43,10 @@ def _composite_random_op():
 
 def main(_):
   if FLAGS.gen_register_op:
-    assert FLAGS.output.endswith('.cc')
+    if not FLAGS.output.endswith('.cc'): raise AssertionError
     generated_code = gen_register_op(sys.modules[__name__], '_composite_')
   else:
-    assert FLAGS.output.endswith('.mlir')
+    if not FLAGS.output.endswith('.mlir'): raise AssertionError
     generated_code = tfr_gen_from_module(sys.modules[__name__], '_composite_')
 
   dirname = os.path.dirname(FLAGS.output)

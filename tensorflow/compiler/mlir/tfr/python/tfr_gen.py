@@ -437,18 +437,21 @@ class TFRTypeResolver(type_inference.Resolver):
         return {type(None)}, side_effects
 
       if name == QN(QN('ag__'), attr='for_stmt'):
-        assert isinstance(node.args[2], ast.Name)
+        if not isinstance(node.args[2], ast.Name):
+            raise AssertionError()
         body_fn_name = str(anno.Basic.QN.of(node.args[2]))
-        assert body_fn_name not in self._for_loop_body_fns, (
-            'Previously used here: {}. Are you reusing the Resolver across '
-            'transformations?').format(self._for_loop_body_fns[body_fn_name])
+        if body_fn_name in self._for_loop_body_fns:
+            raise AssertionError((
+                'Previously used here: {}. Are you reusing the Resolver across '
+                'transformations?').format(self._for_loop_body_fns[body_fn_name]))
         self._for_loop_body_fns[body_fn_name] = anno.Basic.ORIGIN.of(node)
 
         iterated_type = args[0]
-        assert iterated_type & {
+        if not iterated_type & {
             TFRTypes.TENSOR_LIST, TFRTypes.TENSOR, TFRTypes.ATTR
-        }, (
-            iterated_type)
+        }:
+            raise AssertionError(
+                iterated_type)
         self._for_loop_target_types[body_fn_name] = iterated_type
 
         return {type(None)}, None
@@ -469,7 +472,8 @@ class TFRTypeResolver(type_inference.Resolver):
               None)
 
     elif f_type == (TFRTypes.PY_BUILTIN_FUNC,):
-      assert name.is_simple()
+      if not name.is_simple():
+        raise AssertionError
       if name == QN('range'):
         return {TFRTypes.ATTR}, None
 
@@ -504,7 +508,8 @@ class TFRTypeResolver(type_inference.Resolver):
       if f_name_str in self._for_loop_target_types:
         # See autograph/converters/control_flow.py - the function has a single
         # argument, the iterate before any expansion.
-        assert self._for_loop_target_types[f_name_str] & {TFRTypes.ATTR}
+        if not self._for_loop_target_types[f_name_str] & {TFRTypes.ATTR}:
+          raise AssertionError()
         # Assume all loops are TF loops. Then the iterates are autoboxed into
         # Tensors.
         return {TFRTypes.INDEX}
@@ -544,7 +549,8 @@ class TFRTypeResolver(type_inference.Resolver):
       else:
         value = {type_tuple}
 
-    assert len(value) == 1
+    if len(value) != 1:
+      raise AssertionError
     value, = tuple(value)
     if value == TFRTypes.TF_TENSOR_SHAPE_LIST:
       # TODO(mdan): This is not entirely correct for multi-element slices.
@@ -732,7 +738,8 @@ class TFRGen(transformer.CodeGenerator):
 
   def _ssa_name(self, prefix):
     if isinstance(prefix, qual_names.QN):
-      assert prefix.is_simple(), 'ANF transform should have cleaned this up'
+      if not prefix.is_simple():
+        raise AssertionError('ANF transform should have cleaned this up')
       prefix = prefix.ssf()
     return '%' + self.ctx.namer.new_symbol(prefix, set())
 
@@ -850,7 +857,8 @@ class TFRGen(transformer.CodeGenerator):
     self.symbol_table.insert_symbol(targets[0], values[0], ty)
 
   def _emit_binary_op(self, op, lhs, lhs_ty, rhs, rhs_ty):
-    assert lhs_ty, rhs_ty
+    if not (lhs_ty and rhs_ty):
+      raise AssertionError
     if isinstance(op, ast.Sub):
       code = 'arith.sub'
     elif isinstance(op, ast.Add):
@@ -1213,7 +1221,8 @@ class TFRGen(transformer.CodeGenerator):
     self.symbol_table.enter_scope(scf_scope=True)
 
     # Create the iteration variable with index type
-    assert len(body_def.args.args) == 1
+    if not len(body_def.args.args) == 1:
+        raise AssertionError
     it_name = body_def.args.args[0].id
     it = self._ssa_name(it_name)
     self.symbol_table.insert_symbol(it_name, it, TFRTypes.INDEX)
@@ -1516,7 +1525,8 @@ class TfrGen(transpiler.GenericTranspiler):
 def tfr_gen(func, op_defs):
   """Parse a function and emit the TFR functions."""
   mlir_code, _ = TfrGen(op_defs).transform(func, None)
-  assert tfr.verify(mlir_code), 'mlir code not verified: {}'.format(mlir_code)
+  if not tfr.verify(mlir_code):
+    raise AssertionError('mlir code not verified: {}'.format(mlir_code))
   return mlir_code
 
 
